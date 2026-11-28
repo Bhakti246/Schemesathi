@@ -29,6 +29,11 @@ def search(query, k=4, pool=20):
 
     top = sorted(fused, key=fused.get, reverse=True)[:k]
     return [(records[d], float(np.dot(index.reconstruct(d), q[0]))) for d in top]
+def semantic_search(query, k=4):
+    q = model.encode([query]).astype("float32")
+    faiss.normalize_L2(q)
+    scores, ids = index.search(q, k)
+    return [(records[i], float(s)) for i, s in zip(ids[0], scores[0])]
 
 if __name__ == "__main__":
     query = " ".join(sys.argv[1:]) or input("Question: ")

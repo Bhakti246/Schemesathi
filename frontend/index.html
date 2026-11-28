@@ -1,0 +1,101 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SchemeSathi</title>
+<style>
+  :root { --bg:#fafaf8; --card:#fff; --text:#1f2328; --muted:#6b7280; --accent:#0f766e; --border:#e5e7eb; }
+  @media (prefers-color-scheme: dark) {
+    :root { --bg:#16181d; --card:#1f2229; --text:#e8eaed; --muted:#9aa0a6; --accent:#2dd4bf; --border:#2f333b; }
+  }
+  * { box-sizing:border-box; }
+  body { margin:0; font-family:system-ui,sans-serif; background:var(--bg); color:var(--text); }
+  .wrap { max-width:720px; margin:0 auto; padding:20px 16px 120px; }
+  h1 { margin:8px 0 2px; font-size:24px; }
+  .sub { color:var(--muted); margin:0 0 16px; font-size:14px; }
+  .chips { display:flex; flex-wrap:wrap; gap:8px; margin-bottom:16px; }
+  .chip { border:1px solid var(--border); background:var(--card); color:var(--text); padding:6px 12px; border-radius:999px; cursor:pointer; font-size:13px; }
+  .msg { padding:12px 14px; border-radius:12px; margin:10px 0; white-space:pre-wrap; line-height:1.5; }
+  .user { background:var(--accent); color:#fff; margin-left:15%; }
+  .bot { background:var(--card); border:1px solid var(--border); margin-right:5%; }
+  .src { font-size:12px; color:var(--muted); margin-top:8px; }
+  .fb button { border:1px solid var(--border); background:transparent; color:var(--text); border-radius:8px; padding:2px 10px; cursor:pointer; margin-right:6px; }
+  .bar { position:fixed; bottom:0; left:0; right:0; background:var(--bg); border-top:1px solid var(--border); padding:12px 16px; }
+  .bar div { max-width:720px; margin:0 auto; display:flex; gap:8px; }
+  input { flex:1; padding:12px; border-radius:10px; border:1px solid var(--border); background:var(--card); color:var(--text); font-size:15px; }
+  .send { padding:0 18px; border:0; border-radius:10px; background:var(--accent); color:#fff; cursor:pointer; font-size:15px; }
+  .note { font-size:12px; color:var(--muted); text-align:center; margin-top:8px; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>SchemeSathi</h1>
+  <p class="sub">Ask about Gujarat scholarships in English, Hindi or Gujarati. Answers come with sources.</p>
+  <div class="chips" id="chips"></div>
+  <div id="chat"></div>
+  <p class="note">Information may be outdated. Please verify on the official portal (mysy.gujarat.gov.in).</p>
+</div>
+<div class="bar"><div>
+  <input id="q" placeholder="Type your question..." autocomplete="off">
+  <button class="send" id="send">Ask</button>
+</div></div>
+
+<script>
+const chat = document.getElementById("chat");
+const input = document.getElementById("q");
+const examples = ["What is the income limit for MYSY?", "MYSY mate income limit ketli chhe?", "Which documents are required to apply?"];
+
+examples.forEach(t => {
+  const b = document.createElement("button");
+  b.className = "chip"; b.textContent = t;
+  b.onclick = () => { input.value = t; ask(); };
+  document.getElementById("chips").appendChild(b);
+});
+
+function add(text, cls) {
+  const d = document.createElement("div");
+  d.className = "msg " + cls; d.textContent = text;
+  chat.appendChild(d);
+  d.scrollIntoView({ behavior: "smooth", block: "end" });
+  return d;
+}
+
+async function ask() {
+  const question = input.value.trim();
+  if (!question) return;
+  input.value = "";
+  add(question, "user");
+  const bot = add("Thinking...", "bot");
+  try {
+    const r = await fetch("/ask", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ question }) });
+    const data = await r.json();
+    bot.textContent = data.answer;
+    if (data.sources && data.sources.length) {
+      const s = document.createElement("div");
+      s.className = "src";
+      s.textContent = "Sources: " + data.sources.map(x => `[${x.n}] ${x.source} p.${x.page}`).join(" | ");
+      bot.appendChild(s);
+    }
+    const fb = document.createElement("div");
+    fb.className = "src fb";
+    ["👍", "👎"].forEach((icon, i) => {
+      const b = document.createElement("button");
+      b.textContent = icon;
+      b.onclick = async () => {
+        await fetch("/feedback", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ question, answer: data.answer, helpful: i === 0 }) });
+        fb.textContent = "Thanks for the feedback!";
+      };
+      fb.appendChild(b);
+    });
+    bot.appendChild(fb);
+  } catch (e) {
+    bot.textContent = "Could not reach the server. Is it running?";
+  }
+}
+
+document.getElementById("send").onclick = ask;
+input.addEventListener("keydown", e => { if (e.key === "Enter") ask(); });
+</script>
+</body>
+</html>
